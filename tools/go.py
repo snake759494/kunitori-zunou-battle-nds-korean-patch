@@ -8,7 +8,7 @@ if i!='-': emu.savestate.load_file(f'work/{i}.dst'); run(5)
 import time; T0=time.time()
 ims=[]
 for c in cmd.split(';'):
-    if time.time()-T0>70: print('시간초과',c); break
+    if time.time()-T0>280: print('시간초과',c); break
     c=c.strip(); 
     if not c: continue
     a=c[1:].strip()

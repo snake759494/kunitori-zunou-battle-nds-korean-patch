@@ -10,7 +10,7 @@
 1. `tools/` 의 파일을 작업 폴더의 `work/` 로 복사합니다. 스크립트는 작업 폴더 루트에서 실행합니다.
 2. ROM에서 `media_m/res.bin` 을 꺼내 `work/res.bin` 으로 둡니다.
 3. 빌드: `python work/build.py` → `Kunitori Zunou Battle - Nobunaga no Yabou (Korean).nds`
-4. xdelta: `xdelta3 -e -0 -S none -s "...(Japan).nds" "...(Korean).nds" Kunitori_Zunou_Battle_NDS_KO_v1.0.xdelta`
+4. xdelta: `xdelta3 -e -0 -S none -s "...(Japan).nds" "...(Korean).nds" Kunitori_Zunou_Battle_NDS_KO_v1.1.xdelta`
 
 ## 검수 도구
 - `emu.py`, `go.py`, `bot.py` — py-desmume 헤드리스 조작(버튼·터치·화면 저장·상태저장, 스테이지 자동 진행)

@@ -116,7 +116,7 @@ def make_font(r17,r18,E):
         o=t[k]; f[o:o+36]=enc(g)
     return bytes(f)
 def banner(a):
-    """좁은 이름 칸: 성+이름이 8글자 이상이면 이름만, 7글자면 대사 띠에서 5픽셀 오른쪽으로"""
+    """좁은 이름 칸: 성+이름이 8글자 이상이면 이름만, 7글자면 글자 간격을 11픽셀로 좁힘(pairs 의 FB77 코드)"""
     def put(C,asm,room):
         b=bytes(keystone.Ks(keystone.KS_ARCH_ARM,keystone.KS_MODE_ARM).asm(asm,C)[0]); q=C-B
         assert len(b)<=room and not any(a[q:q+room]),len(b); a[q:q+len(b)]=b
@@ -143,15 +143,22 @@ lb:
     bne lb
     cmp r5, #15
     movhs r3, r4
-    ldrhs r4, ={C+120}
+    subhs r4, r6, #1
     str r4, [sp]
+    cmp r5, #14
+    bne lx
+    cmp r1, #0x20
+    blo lx
+    mov r6, #0xfb
+    strb r6, [r0], #1
+    mov r6, #0x77
+    strb r6, [r0], #1
+    sub r1, r1, #2
+lx:
     bl {0x2004450}
-    cmp r0, #14
-    moveq r0, #5
-    movne r0, #0
     add sp, sp, #12
     pop {{r4-r7,pc}}
-    ''',116)
+    ''',128)
     put(D,f'''
     push {{r3-r5,lr}}
     mov r4, r0
@@ -173,7 +180,65 @@ lc:
 dn:
     pop {{r3-r5,pc}}
     ''',92)
-    call(0x20390c0,0x2004450,C); assert struct.unpack_from('<I',a,0x390cc)[0]==0xe1a00002; struct.pack_into('<I',a,0x390cc,0xe1a00000)
+    call(0x20390c0,0x2004450,C)
+    for at in (0x2072f98,0x2067e40,0x206ff18,0x20eb308): call(at,0x2004450,C)
+    F=0x212bbc0   # 지도 대사 띠: 성+이름을 이어 붙인 뒤 7글자면 좁게, 8글자부터 이름만
+    put(F,f'''
+    push {{r3-r5,lr}}
+    mov r4, r0
+    mov r5, r1
+    bl {0x201b270}
+    mov r2, #0
+la:
+    ldrb r3, [r5, r2]
+    cmp r3, #0
+    addne r2, r2, #1
+    bne la
+    cmp r2, #14
+    blo dn
+    bne lc
+lm:
+    ldrb r3, [r5, r2]
+    add r0, r5, r2
+    strb r3, [r0, #2]
+    subs r2, r2, #1
+    bpl lm
+    mov r3, #0xfb
+    strb r3, [r5]
+    mov r3, #0x77
+    strb r3, [r5, #1]
+    pop {{r3-r5,pc}}
+lc:
+    ldrb r3, [r4], #1
+    strb r3, [r5], #1
+    cmp r3, #0
+    bne lc
+dn:
+    pop {{r3-r5,pc}}
+    ''',144); call(0x202e9a8,0x201b270,F)
+    G=0x212bc90   # 전투 이름판 '○○군': 가문이 4글자 이상이면 '군'을 뺌(초상화에 걸리지 않게)
+    fs=a.index(b'\0%s\0',0xf5000)+1+B
+    put(G,f'''
+    push {{r4,lr}}
+    mov r4, #0
+la:
+    ldrb ip, [r3, r4]
+    add r4, r4, #1
+    cmp ip, #0
+    bne la
+    cmp r4, #9
+    ldrhs r2, ={fs}
+    pop {{r4,lr}}
+    b {0x2004450}
+    ''',48)
+    for at in (0x203a41c,0x203a448): call(at,0x2004450,G)
+    # '선택 칸' 창: 6글자 지명(44~116)에 닿지 않게 문장·가문 이름을 5, 4픽셀 오른쪽으로 (원래 114,111 / 132,114)
+    H=0x212bcc0; put(H,f'''
+    add r3, pc, #0
+    b {0x20167ac}
+    .word {111<<16|119}
+    ''',16); call(0x20251e8,0x20167ac,H)
+    assert struct.unpack_from('<I',a,0x24ab0)[0]==0xe3a0a084; a[0x24ab0]=136
     call(0x2024f1c,0x201b270,D); x=struct.unpack_from('<h',a,0x10bf80)[0]; print('이름칸 x',x); struct.pack_into('<h',a,0x10bf80,x-3)
 def clan(a,E):
     """전적 표: 가문 이름 끝의 '군'을 떼어 칸(56픽셀)에 맞춤"""
@@ -206,6 +271,67 @@ dn:
     b=bytes(keystone.Ks(keystone.KS_ARCH_ARM,keystone.KS_MODE_ARM).asm(asm,C)[0]); q=C-B; assert len(b)<=96,len(b)
     assert not any(a[q:q+112]) and struct.unpack_from('<I',a,0x58ce0)[0]==0xeb000000|((0x2013b8c-0x2058ce8>>2)&0xffffff)
     a[q:q+len(b)]=b; struct.pack_into('<I',a,0x58ce0,0xeb000000|((C-0x2058ce8>>2)&0xffffff))
+PAIR=[]; PC=0x212b710; PT=0x212bc50; LIMIT=0x212bbc0   # 지명 칸(12바이트, 끝 표시 없음)용 두 글자 묶음 코드 FB40+n
+def pair(E,t):
+    """끝 두 글자를 코드 하나로"""
+    p=t[-2:]
+    if p not in PAIR: PAIR.append(p)
+    return E(t[:-2])+bytes([0xfb,0x40+PAIR.index(p)])
+def pairs(a,E):
+    assert len(PAIR)<=32,PAIR
+    tab=b''.join(E(p) for p in PAIR); assert len(tab)==4*len(PAIR)
+    ks=keystone.Ks(keystone.KS_ARCH_ARM,keystone.KS_MODE_ARM)
+    ST=0x212b7fc   # +0 묶음 순서, +1 좁게 그릴 남은 글자 수 (코드 FB70+n: 뒤의 n글자를 11픽셀 간격으로. 폭은 2n 줄여 알려 가운데 맞춤이 오른쪽으로 조금 가게 함(왼쪽 문장을 피함))
+    asm=f'''
+    ldrb ip, [sb], #1
+    ldr r3, ={ST}
+    cmp r2, #0xfb
+    bne nc
+    cmp ip, #0x70
+    blo pr
+    and r0, ip, #15
+    strb r0, [r3, #1]
+    ldrb r2, [sb], #1
+    ldrb ip, [sb], #1
+    b nc
+pr:
+    ldr r1, ={PT-0x100}
+    add r1, r1, ip, lsl #2
+    ldrb r0, [r3]
+    eors r0, r0, #1
+    strb r0, [r3]
+    subne sb, sb, #2
+    addeq r1, r1, #2
+    ldrb r2, [r1]
+    ldrb ip, [r1, #1]
+nc:
+    ldrb r0, [r3, #1]
+    cmp r0, #0
+    bxeq lr
+    sub r0, r0, #1
+    strb r0, [r3, #1]
+    ldr r0, [sp, #0x14]
+    sub r0, r0, #1
+    str r0, [sp, #0x14]
+    bx lr
+    '''
+    wd=f'''
+    cmp r2, #0xfb
+    bne a
+    ldrb r2, [r1, #-1]
+    cmp r2, #0x70
+    andhs r2, r2, #15
+    subhs ip, ip, r2, lsl #1
+    subhs ip, ip, #0xc
+    addlo ip, ip, #0xc
+a:
+    add ip, ip, #0xc
+    b {0x2013bf0}
+    '''
+    b=bytes(ks.asm(asm,PC)[0]); W=PC+len(b); b+=bytes(ks.asm(wd,W)[0]); q=PC-B; assert len(b)<=ST-PC and not any(a[q:HOOK-B]) and not any(a[PT-B:PT-B+64]),len(b); a[q:q+len(b)]=b
+    a[PT-B:PT-B+len(tab)]=tab; assert len(tab)<=64 and POOL[0]<=LIMIT
+    for at,old,new in ((0x2013b34,0xe4d9c001,0xeb000000|((PC-0x2013b34-8>>2)&0xffffff)),(0x2013bec,0xe28cc00c,0xea000000|((W-0x2013bec-8>>2)&0xffffff))):
+        assert struct.unpack_from('<I',a,at-B)[0]==old,hex(at); struct.pack_into('<I',a,at-B,new)
 HOOK=0x212b800; POOL=[0x212b900]
 def patch_arm9(a,E):
     ks=keystone.Ks(keystone.KS_ARCH_ARM,keystone.KS_MODE_ARM)
@@ -379,6 +505,7 @@ def main():
             while e<len(d) and e-m.start()<(20 if j[-1]=='軍' else 24 if j in vsn or norm(j) in tt else 14) and d[e]==0: e+=1
             cap=e-m.start()
             if len(b)>=cap: b=E(t.replace(' ',''))
+            if cap<=14 and len(b)>=12: b=pair(E,t.replace(' ','')); assert len(b)<12,t
             if len(b)>=cap: warn.append(('지명길이',i,j,t,len(b),cap)); continue
             d[m.start():e]=b.ljust(cap,b'\0')
         res[i]=bytes(d)
@@ -400,13 +527,13 @@ def main():
         b=E(t)
         if len(b)>=cap-o:
             ref=[i for i in range(0,len(a)-3,4) if a[i:i+4]==struct.pack('<I',B+o)]
-            if ref and POOL[0]+len(b)+1<=0x212bcd0:
+            if ref and POOL[0]+len(b)+1<=LIMIT:
                 q=POOL[0]-B; assert not any(a[q:q+len(b)+1]); a[q:q+len(b)]=b
                 for i in ref: a[i:i+4]=struct.pack('<I',POOL[0])
                 POOL[0]=(POOL[0]+len(b)+4)&~3; continue
             warn.append(('arm9길이',hex(o),len(b),cap-o-1,t)); continue
         a[o:cap]=b.ljust(cap-o,b'\0')
-    clan(a,E); banner(a)
+    clan(a,E); banner(a); pairs(a,E); print('묶음',len(PAIR),PAIR)
     import subs; rom.files[13],sn=subs.patch(a,bytes(rom.files[13])); print('자막코드',sn,'풀',hex(POOL[0]))
     import util; rom.files[0],nu=util.patch(rom.files[0])
     rom.arm9=bytes(a); rom.files[1]=relink(u,z,res,orig)

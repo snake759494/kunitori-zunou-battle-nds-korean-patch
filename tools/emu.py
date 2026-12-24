@@ -7,6 +7,7 @@ import os as _o, ctypes as _c
 if not _o.environ.get('NOJIT'):   # libdesmume.dll 안의 CommonSettings.use_jit / jit_max_block_size
     _b=_c.windll.kernel32; _b.GetModuleHandleW.restype=_c.c_void_p; _h=_b.GetModuleHandleW('libdesmume.dll')
     _c.c_uint8.from_address(_h+0xf54ffc5).value=1; _c.c_uint32.from_address(_h+0xf54ffc8).value=24
+_p=_c.windll.kernel32; _p.GetCurrentProcess.restype=_c.c_void_p; _p.SetPriorityClass(_c.c_void_p(_p.GetCurrentProcess()),0x8000)  # 보통 초과
 KM={k:keymask(getattr(Keys,'KEY_'+k)) for k in ['A','B','X','Y','L','R','START','SELECT','UP','DOWN','LEFT','RIGHT']}
 def opn(rom): emu.open(rom); emu.volume_set(0)
 def run(n):
