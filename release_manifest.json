@@ -1,0 +1,27 @@
+{
+  "version": "v1.0",
+  "game": "Kunitori Zunou Battle - Nobunaga no Yabou (Japan) YNVJ",
+  "patches": [
+    {
+      "xdelta": "Kunitori_Zunou_Battle_NDS_KO_v1.0.xdelta",
+      "xdelta_hash": {
+        "size": 1339070,
+        "md5": "c91b5d9008941cbd3f2ef6511e6bfbed",
+        "sha1": "6a57cf4e72d3183f2c0e52317899ee1b1f8057af",
+        "sha256": "aa4c84129b4934d0512f051bc5a819d8b6623a72515f72411e924e3b51036b84"
+      },
+      "source": {
+        "size": 33554432,
+        "md5": "5c2ed08d815e02de208f50758d92d975",
+        "sha1": "49688a085a0c1591b3c650ee65e7b6dcd122016e",
+        "sha256": "b42bbce9d2f24ce1d78a4f5c30411d37a1bbf9ddad9e2232a2e1138a03bb3f28"
+      },
+      "result": {
+        "size": 30710312,
+        "md5": "4335663984d3822bab52f113b4a30e90",
+        "sha1": "d255f807d08d5c7d1cacd2c9221ccc5c83b08965",
+        "sha256": "1c97417532053adc5797ff67aeebc266ff0fef29d0186814465f9b3dc72951ae"
+      }
+    }
+  ]
+}
